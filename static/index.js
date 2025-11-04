@@ -26,6 +26,19 @@ async function showContactInfo(contactId){
     hideUnselectedMessage();
 
     const response = await fetch(`/api/contacts/${contactId}`);
+    if (!response.ok){ //not successful status code
+        if (response.status == 404){
+            console.error('Contact not found: ', contactId);
+            alert('Contact not found');
+            showUnselectedMessage();
+            return;
+        } else { //some other error occurred
+            console.error('Failed to load contact: ', contactId);
+            alert('Failed to load contact');
+            showUnselectedMessage();
+            return;
+        }
+    }    
     const data = await response.json();
 
     document.getElementById('first-name').value = data.first_name;
@@ -98,6 +111,10 @@ async function addContact(firstName, lastName) {
         body: JSON.stringify(requestData)
     });
     const data = await response.json();
+    if (!response.ok){
+        console.error('Failed to add contact', data.error); //prints error message from server
+        throw new Error(data.error);
+    }
     return data.contact_id
 }
 
@@ -137,6 +154,10 @@ async function addEmail(contactId, emailAddress) {
         body: JSON.stringify(requestData)
     });
     const data = await response.json();
+    if (!response.ok){
+        console.error('Failed to add email: ', data.error);
+        throw new Error(data.error);
+    }
     showContactInfo(contactId);
     return data.email_id;
 }
@@ -223,23 +244,28 @@ async function setSaveButtonListener(){
         if (hasErrors){
             return;
         }
-
-        if (currentContactId === null) { //add mode
-            const newContactID = await addContact(firstName, lastName); 
-            currentContactId = newContactID; //switch to edit mode after adding
-        } else { //edit mode
-            //name changes
-            await updateContact(currentContactId, firstName, lastName);
-            //delete emails
-            for (const emailId of emailDeleteList){
-                await deleteEmail(emailId);
+        try {
+            if (currentContactId === null) { //add mode
+                const newContactID = await addContact(firstName, lastName); 
+                currentContactId = newContactID; //switch to edit mode after adding
+            } else { //edit mode
+                //name changes
+                await updateContact(currentContactId, firstName, lastName);
+                //delete emails
+                for (const emailId of emailDeleteList){
+                    await deleteEmail(emailId);
+                }
+                emailDeleteList = []; //clear delete list
             }
-            emailDeleteList = []; //clear delete list
-        }
-    
-        //add validated emails
-        for (const validatedEmail of validatedEmails){
-            await addEmail(currentContactId, validatedEmail);
+        
+            //add validated emails
+            for (const validatedEmail of validatedEmails){
+                await addEmail(currentContactId, validatedEmail);
+            }
+        } catch (error){
+            console.error('Error saving contact: ', error);
+            alert('Error saving contact: ' + error.message);
+            return;
         }
 
         //refresh and show updated contact info
@@ -270,9 +296,13 @@ function validateEmailFormat(emailAddress){
  * @param {number} contactId - The ID of the contact to delete
  */
 async function deleteContact(contactId) {
-    await fetch(`/api/contacts/${contactId}`, {
+    const response = await fetch(`/api/contacts/${contactId}`, {
         method: 'DELETE',
     })
+    const data = await response.json()
+    if (!response.ok){
+        console.error('Failed to delete contact: ', data.error)
+    }
     //refresh contact list
     await loadContacts();
     document.getElementById('first-name').value = '';
@@ -286,13 +316,16 @@ async function deleteContact(contactId) {
 function setDeleteButtonListener(){
     const deleteButton = document.querySelector('.button-delete-contact');
     deleteButton.addEventListener('click', async () => {
-        if (currentContactId !== null){
+        if (currentContactId !== null){ //contact selected
             if (confirm('Delete contact?')){
                 await deleteContact(currentContactId);
+                currentContactId = null;
+                showUnselectedMessage();
             }
-            currentContactId = null;
+        } else { //no contact selected
+            exitEditMode();
+            showUnselectedMessage();
         }
-        showUnselectedMessage();
     });
 }
 
@@ -358,7 +391,7 @@ function setCancelButtonListener(){
  * @param {string} lastName - What last name of the contact should be updated to
  */
 async function updateContact(contactId, firstName, lastName){
-    await fetch(`/api/contacts/${contactId}`, {
+    response = await fetch(`/api/contacts/${contactId}`, {
         method: 'PUT',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({
@@ -366,6 +399,11 @@ async function updateContact(contactId, firstName, lastName){
             'last_name': lastName
         })
     });
+    const data = await response.json();
+    if (!response.ok){
+        console.error('Failed to update contact', data.error); //prints error message from server
+        throw new Error(data.error);
+    }
 }
 
 /* Set up event listener for email delete buttons */
@@ -395,9 +433,14 @@ async function setEmailDeleteButtonListener(){
  * @param {number} emailId - The ID of the email to delete
  */
 async function deleteEmail(emailId){
-    await fetch(`/api/emails/${emailId}`, {
+    const response = await fetch(`/api/emails/${emailId}`, {
         method: 'DELETE'
     });
+    const data = await response.json();
+    if (!response.ok){
+        console.error('Failed to delete email: ', data.error);
+        throw new Error(data.error);
+    }
 }
 
 /* Show message saying no contact selected */

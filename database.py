@@ -44,7 +44,7 @@ def get_contact_list():
     query = '''
         SELECT contact_id, first_name, last_name
         FROM contacts
-        ORDER BY first_name ASC, last_name ASC
+        ORDER BY first_name COLLATE NOCASE ASC, last_name COLLATE NOCASE ASC
     '''
     results = cur.execute(query).fetchall()
     con.close()
@@ -69,6 +69,11 @@ def get_contact_info(contact_id):
         WHERE contact_id = ?
     '''
     contact = cur.execute(contact_query, (contact_id,)).fetchone()
+    #check if contact exists in database
+    if not contact: #contact is None if nothing found
+        con.close()
+        return None
+    #get emails for specific contact id
     email_list = cur.execute(email_query, (contact_id,)).fetchall()
     con.close()
     emails = [{'email_id': email[0], 'email_address': email[1]} for email in email_list]
@@ -78,6 +83,32 @@ def get_contact_info(contact_id):
         'emails': emails
         }
     return results
+
+# Check if contact exists
+def contact_exists(contact_id):
+    con = get_db_connection()
+    cur = con.cursor()
+    query = '''
+        SELECT contact_id
+        FROM contacts
+        WHERE contact_id = ?
+    '''
+    contact = cur.execute(query, (contact_id,)).fetchone()
+    con.close()
+    return contact is not None #true if exists, false otherwise
+
+# Check if email exists
+def email_exists(email_id):
+    con = get_db_connection()
+    cur = con.cursor()
+    query = '''
+        SELECT email_id
+        FROM emails
+        WHERE email_id = ?
+    '''
+    email = cur.execute(query, (email_id,)).fetchone()
+    con.close()
+    return email is not None #true if exists, false otherwise
 
 # Add name to contact db
 def add_contact(first_name, last_name):
