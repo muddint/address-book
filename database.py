@@ -44,7 +44,7 @@ def get_contact_list():
     query = '''
         SELECT contact_id, first_name, last_name
         FROM contacts
-        ORDER BY first_name ASC, last_name ASC
+        ORDER BY first_name COLLATE NOCASE ASC, last_name COLLATE NOCASE ASC
     '''
     results = cur.execute(query).fetchall()
     con.close()
